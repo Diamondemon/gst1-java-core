@@ -17,9 +17,8 @@
  */
 package org.freedesktop.gstreamer.lowlevel;
 
-import org.freedesktop.gstreamer.BufferPool;
-import org.freedesktop.gstreamer.Caps;
-import org.freedesktop.gstreamer.Structure;
+import com.sun.jna.ptr.PointerByReference;
+import org.freedesktop.gstreamer.*;
 import org.freedesktop.gstreamer.lowlevel.annotations.CallerOwnsReturn;
 
 import com.sun.jna.Pointer;
@@ -34,14 +33,23 @@ public interface GstBufferPoolAPI extends com.sun.jna.Library {
     GType gst_buffer_pool_get_type();
 
     /* allocation */
-    @CallerOwnsReturn BufferPool gst_buffer_pool_new();    
-    Pointer ptr_gst_buffer_pool_new();
+    @CallerOwnsReturn BufferPool gst_buffer_pool_new();
+    @CallerOwnsReturn Pointer ptr_gst_buffer_pool_new();
     
     /* state management */
     Structure gst_buffer_pool_get_config(BufferPool pool);
-    
+    boolean gst_buffer_pool_set_config(BufferPool pool, Structure config);
+
+    boolean gst_buffer_pool_set_active(BufferPool pool, boolean active);
+
+    boolean gst_buffer_pool_is_active(BufferPool pool);
+
+    FlowReturn gst_buffer_pool_acquire_buffer(BufferPool pool, /* GstBuffer ** */PointerByReference buffer, /* GstBufferPoolAcquireParams * */Pointer params);
+
+    void gst_buffer_pool_release_buffer(BufferPool pool, Buffer buffer);
+
     /* helpers for configuring the config structure */
-    boolean gst_buffer_pool_config_get_params(Structure config, /* Caps ** */ Pointer[] caps, /* guint * */ int[] size, /* guint * */ int[] min_buffers, /* guint * */ int[] max_buffers);
+    boolean gst_buffer_pool_config_get_params(Structure config, /* Caps ** */ PointerByReference caps, /* guint * */ int[] size, /* guint * */ int[] min_buffers, /* guint * */ int[] max_buffers);
     void gst_buffer_pool_config_set_params(Structure config, Caps caps, int size, int min_buffers, int max_buffers);
     
 }

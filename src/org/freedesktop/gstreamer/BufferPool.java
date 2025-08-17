@@ -18,10 +18,15 @@
  */
 package org.freedesktop.gstreamer;
 
+import com.sun.jna.ptr.PointerByReference;
+import org.freedesktop.gstreamer.lowlevel.GBoolean;
 import org.freedesktop.gstreamer.lowlevel.GstBufferPoolAPI;
 
 import com.sun.jna.Pointer;
 import org.freedesktop.gstreamer.glib.Natives;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * A BufferPool is an object that can be used to pre-allocate and recycle
@@ -34,6 +39,8 @@ import org.freedesktop.gstreamer.glib.Natives;
 public class BufferPool extends GstObject {
 
     public static final String GTYPE_NAME = "GstBufferPool";
+
+    final Map<Pointer, Buffer> bufferMap = new HashMap<>();
 
     /**
      * Creates a new instance of BufferPool
@@ -61,6 +68,7 @@ public class BufferPool extends GstObject {
     public void setParams(Caps caps, int size, int min_buffers, int max_buffers) {
     	Structure config = GstBufferPoolAPI.GSTBUFFERPOOL_API.gst_buffer_pool_get_config(this);
     	GstBufferPoolAPI.GSTBUFFERPOOL_API.gst_buffer_pool_config_set_params(config, caps, size, min_buffers, max_buffers);
+        GstBufferPoolAPI.GSTBUFFERPOOL_API.gst_buffer_pool_set_config(this, config);
     }
 
     /**
@@ -70,9 +78,48 @@ public class BufferPool extends GstObject {
      */
     public Caps getCaps() {
     	Structure config = GstBufferPoolAPI.GSTBUFFERPOOL_API.gst_buffer_pool_get_config(this);
-    	Pointer[] ptr = new Pointer[1];
+    	PointerByReference ptr = new PointerByReference();
     	GstBufferPoolAPI.GSTBUFFERPOOL_API.gst_buffer_pool_config_get_params(config, ptr, null, null, null);
-    	return new Caps(Natives.initializer(ptr[0], false, true));
+    	return new Caps(Natives.initializer(ptr.getValue(), false, true));
     }
 
+    public Buffer acquireBuffer() {
+        PointerByReference bufferRef = new PointerByReference();
+        FlowReturn ret = GstBufferPoolAPI.GSTBUFFERPOOL_API.gst_buffer_pool_acquire_buffer(this, bufferRef, Pointer.NULL);
+        if (ret != FlowReturn.OK) {
+            throw new RuntimeException("Failed to acquire buffer from pool: " + ret);
+        }
+        return new Buffer(Natives.initializer(bufferRef.getValue()));
+    }
+
+    public Buffer acquireBufferUsingMap() {
+        PointerByReference bufferRef = new PointerByReference();
+        FlowReturn ret = GstBufferPoolAPI.GSTBUFFERPOOL_API.gst_buffer_pool_acquire_buffer(this, bufferRef, Pointer.NULL);
+        if (ret != FlowReturn.OK) {
+            throw new RuntimeException("Failed to acquire buffer from pool: " + ret);
+        }
+        Buffer buffer;
+        if (bufferMap.containsKey(bufferRef.getValue())) {
+            buffer = bufferMap.get(bufferRef.getValue());
+        }
+        else {
+            buffer = new Buffer(Natives.initializer(bufferRef.getValue()));
+            bufferMap.put(bufferRef.getValue(), buffer);
+        }
+        return buffer;
+    }
+
+
+    public void releaseBuffer(Buffer buffer) {
+        GstBufferPoolAPI.GSTBUFFERPOOL_API.gst_buffer_pool_release_buffer(this, buffer);
+    }
+
+    public boolean isActive() {
+        return GstBufferPoolAPI.GSTBUFFERPOOL_API.gst_buffer_pool_is_active(this);
+    }
+
+    public boolean setActive(boolean active) {
+        if (!active) bufferMap.clear();
+        return GstBufferPoolAPI.GSTBUFFERPOOL_API.gst_buffer_pool_set_active(this, active);
+    }
 }
